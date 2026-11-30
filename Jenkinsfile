@@ -30,10 +30,10 @@ pipeline {
             steps {
                 dir('backend') {
                     withSonarQubeEnv('SonarQube') {
-                        sh '''
-                            mvn sonar:sonar \
-                            -Dsonar.projectKey=Devops-Gestion-Projet
-                        '''
+                      sh '''
+    mvn org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar \
+    -Dsonar.projectKey=Devops-Gestion-Projet
+'''
                     }
                 }
             }
