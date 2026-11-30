@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -7,6 +8,7 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout Git') {
             steps {
                 git branch: 'master',
@@ -18,19 +20,48 @@ pipeline {
         stage('Build') {
             steps {
                 dir('backend') {
+                    sh 'mvn clean compile'
+                }
+            }
+        }
 
-                sh 'mvn compile'
-}
+        stage('Tests') {
+            steps {
+                dir('backend') {
+                    sh 'mvn test'
+                }
+            }
+        }
+
+        stage('SonarQube Analysis') {
+            steps {
+                dir('backend') {
+                    withSonarQubeEnv('SonarQube') {
+                        sh '''
+                            mvn sonar:sonar \
+                            -Dsonar.projectKey=Devops-Gestion-Projet
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
             }
         }
     }
 
     post {
         success {
-            echo 'Build réussi !'
+            echo 'Build, Tests et SonarQube réussis !'
         }
+
         failure {
-            echo 'Échec du build.'
+            echo 'Échec du pipeline.'
         }
     }
 }
