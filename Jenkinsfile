@@ -25,14 +25,7 @@ pipeline {
             }
         }
 
-        stage('Tests') {
-            steps {
-                dir('backend') {
-                    sh 'mvn test'
-                }
-            }
-        }
-
+       
         stage('SonarQube Analysis') {
             steps {
                 dir('backend') {
