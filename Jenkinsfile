@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -8,7 +9,7 @@ pipeline {
 
     stages {
 
-        stage('Checkout Git') {
+        stage('GIT') {
             steps {
                 git branch: 'master',
                     credentialsId: 'github-creds',
@@ -19,19 +20,32 @@ pipeline {
         stage('Build') {
             steps {
                 dir('backend') {
-                    sh 'mvn clean compile'
+                    sh 'mvn clean verify'
+                    sh 'test -s target/site/jacoco/jacoco.xml'
                 }
             }
         }
 
-        stage('SonarQube Analysis') {
+        stage('Tests') {
+            steps {
+                echo 'Les tests ont été exécutés pendant mvn clean verify.'
+            }
+            post {
+                always {
+                    junit 'backend/target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('SonarQube') {
             steps {
                 dir('backend') {
                     withSonarQubeEnv('SonarQube') {
-                      sh '''
-    mvn org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar \
-    -Dsonar.projectKey=Devops-Gestion-Projet
-'''
+                        sh '''
+                            mvn org.sonarsource.scanner.maven:sonar-maven-plugin:4.0.0.4121:sonar \
+                              -Dsonar.projectKey=Devops-Gestion-Projet \
+                              -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+                        '''
                     }
                 }
             }
@@ -44,15 +58,26 @@ pipeline {
                 }
             }
         }
+
+        stage('Package') {
+            steps {
+                dir('backend') {
+                    archiveArtifacts artifacts: 'target/*.jar',
+                                     fingerprint: true
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo 'Build, Tests et SonarQube réussis !'
+            echo 'Build, Tests, SonarQube, Quality Gate et Package réussis.'
         }
-
         failure {
-            echo 'Échec du pipeline.'
+            echo 'Pipeline échoué : consulter le stage en erreur.'
+        }
+        aborted {
+            echo 'Pipeline interrompu.'
         }
     }
 }
