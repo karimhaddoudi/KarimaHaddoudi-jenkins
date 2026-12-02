@@ -12,7 +12,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/entreprise")
 @AllArgsConstructor
-@CrossOrigin("*")
 public class EntrepriseController {
 
     private final IEntrepriseService entrepriseService;
