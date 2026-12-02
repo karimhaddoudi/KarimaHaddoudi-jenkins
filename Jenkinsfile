@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -25,7 +24,6 @@ pipeline {
             }
         }
 
-       
         stage('SonarQube Analysis') {
             steps {
                 dir('backend') {
