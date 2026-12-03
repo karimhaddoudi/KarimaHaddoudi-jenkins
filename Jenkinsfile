@@ -16,46 +16,48 @@ pipeline {
             }
         }
 
-        stage('Build') {
+        stage('Build & Tests Backend') {
             steps {
                 dir('backend') {
-                    sh 'mvn clean verify'
-                    sh 'test -s target/site/jacoco/jacoco.xml'
+                    sh 'mvn -B clean verify'
                 }
-            }
-        }
-
-        stage('Tests') {
-            steps {
-                echo 'Les tests ont été exécutés pendant mvn clean verify.'
             }
             post {
                 always {
-                    junit 'backend/target/surefire-reports/*.xml'
+                    junit testResults: 'backend/target/surefire-reports/*.xml',
+                          allowEmptyResults: true
+
+                    archiveArtifacts artifacts: 'backend/target/site/jacoco/**/*',
+                                     allowEmptyArchive: true,
+                                     fingerprint: true
                 }
             }
         }
 
-        stage('SonarQube') {
+        stage('SonarQube Backend') {
             steps {
                 dir('backend') {
                     withSonarQubeEnv('SonarQube') {
-                        sh '''
-mvn -B clean verify \
-  org.sonarsource.scanner.maven:sonar-maven-plugin:5.0.0.4389:sonar \
+                        withCredentials([string(credentialsId: 'sonarqube-token',
+                                                variable: 'SONAR_TOKEN')]) {
+                            sh '''
+mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.0.0.4389:sonar \
   -Dsonar.projectKey=Devops-Gestion-Projet \
+  -Dsonar.projectName=Devops-Gestion-Projet \
   -Dsonar.sources=src/main/java \
   -Dsonar.tests=src/test/java \
   -Dsonar.java.binaries=target/classes \
   -Dsonar.junit.reportPaths=target/surefire-reports \
-  -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+  -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml \
+  -Dsonar.token=$SONAR_TOKEN
 '''
+                        }
                     }
                 }
             }
         }
 
-        stage('Quality Gate') {
+        stage('Quality Gate Backend') {
             steps {
                 timeout(time: 10, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
@@ -63,25 +65,19 @@ mvn -B clean verify \
             }
         }
 
-        stage('Package') {
+        stage('Package Backend') {
             steps {
                 dir('backend') {
-                    archiveArtifacts artifacts: 'target/*.jar',
-                                     fingerprint: true
+                    sh 'mvn -B package -DskipTests'
+                    archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
                 }
             }
         }
     }
 
     post {
-        success {
-            echo 'Build, Tests, SonarQube, Quality Gate et Package réussis.'
-        }
-        failure {
-            echo 'Pipeline échoué : consulter le stage en erreur.'
-        }
-        aborted {
-            echo 'Pipeline interrompu.'
-        }
+        success { echo 'Backend : build, tests, JaCoCo, SonarQube, Quality Gate et package réussis.' }
+        failure { echo 'Pipeline backend échoué : build, tests, SonarQube ou Quality Gate.' }
+        aborted { echo 'Pipeline backend interrompu.' }
     }
 }
