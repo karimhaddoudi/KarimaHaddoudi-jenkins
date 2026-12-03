@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -41,11 +40,16 @@ pipeline {
             steps {
                 dir('backend') {
                     withSonarQubeEnv('SonarQube') {
-                       sh '''
-                     mvn -B clean verify sonar:sonar \
-                      -Dsonar.projectKey=Devops-Gestion-Projet \
-                      -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
-                '''
+                        sh '''
+mvn -B clean verify \
+  org.sonarsource.scanner.maven:sonar-maven-plugin:5.0.0.4389:sonar \
+  -Dsonar.projectKey=Devops-Gestion-Projet \
+  -Dsonar.sources=src/main/java \
+  -Dsonar.tests=src/test/java \
+  -Dsonar.java.binaries=target/classes \
+  -Dsonar.junit.reportPaths=target/surefire-reports \
+  -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+'''
                     }
                 }
             }
