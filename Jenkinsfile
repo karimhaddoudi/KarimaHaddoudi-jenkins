@@ -86,6 +86,17 @@ pipeline {
                 }
             }
         }
+        /*
+        // 6. Construction de l'image Docker (désactivée selon le TP)
+        stage('Docker Backend') {
+            steps {
+                dir('backend') {
+                    sh 'docker build -t spring-backend:1.0 .'
+                }
+            }
+        }
+        */
+
     }
 
     // Gestion des résultats du pipeline
