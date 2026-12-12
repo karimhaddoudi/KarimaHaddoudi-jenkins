@@ -144,8 +144,8 @@ pipeline {
                     kubectl rollout status deployment/spring-backend -n devops --timeout=300s
                     kubectl get pods,svc,pvc -n devops
 
-                    kubectl run smoke-back-$BUILD_NUMBER --rm -i --restart=Never -n devops --image=curlimages/curl -- \
-                      sh -c 'code=$(curl -s -o /dev/null -w "%{http_code}" http://spring-backend:8080/entreprise); echo "Backend /entreprise : HTTP $code"; case $code in 2*) exit 0;; *) exit 1;; esac'
+                    kubectl run smoke-backend-$BUILD_NUMBER --rm -i --restart=Never -n devops --image=curlimages/curl -- \
+                      sh -c 'code=$(curl -s -o /dev/null -w "%{http_code}" http://spring-backend:8080/entreprise/all); echo "Backend /entreprise/all : HTTP $code"; case $code in 2*) exit 0;; *) exit 1;; esac'
                 '''
             }
         }
