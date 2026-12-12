@@ -110,6 +110,44 @@ pipeline {
             }
         }
 
+        stage('Docker Build Backend') {
+            environment { IMAGE = "TON_VRAI_PSEUDO/spring-backend" }
+            steps { sh 'docker build -t $IMAGE:$BUILD_NUMBER -t $IMAGE:latest backend' }
+        }
+        stage('Docker Push Backend') {
+            environment { IMAGE = "TON_VRAI_PSEUDO/spring-backend" }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
+                                 usernameVariable: 'DH_USER', passwordVariable: 'DH_PASS')]) {
+                    sh '''echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
+                          docker push $IMAGE:$BUILD_NUMBER
+                          docker push $IMAGE:latest'''
+                }
+            }
+        }
+        stage('Deploy Kubernetes') {
+            environment { IMAGE = "TON_VRAI_PSEUDO/spring-backend" }
+            steps {
+                sh '''
+                    kubectl apply -f k8s-app/namespace.yaml
+                    kubectl apply -f k8s-app/mysql/
+                    kubectl rollout status deployment/mysql -n devops --timeout=180s
+                    kubectl apply -f k8s-app/backend/configmap.yaml -f k8s-app/backend/service.yaml
+                    sed "s#image: spring-backend:1.0#image: $IMAGE:$BUILD_NUMBER#" k8s-app/backend/deployment.yaml | kubectl apply -f -
+                '''
+            }
+        }
+        stage('Verify Deployment') {
+            steps {
+                sh '''
+                    kubectl rollout status deployment/spring-backend -n devops --timeout=240s
+                    kubectl get pods,svc,pvc -n devops
+                    kubectl run smoke-$BUILD_NUMBER --rm -i --restart=Never -n devops --image=curlimages/curl --                       sh -c 'code=$(curl -s -o /dev/null -w "%{http_code}" http://spring-backend:8080/); echo "HTTP $code"; [ "$code" != "000" ]'
+                '''
+            }
+        }
+
+
         */
 
     }

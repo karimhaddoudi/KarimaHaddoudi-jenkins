@@ -4,6 +4,6 @@ metadata:
   name: backend-config
   namespace: devops
 data:
-  SERVER_PORT: "8081"
+  SERVER_PORT: "8080"
   SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/appdb?useSSL=false&allowPublicKeyRetrieval=true"
   SPRING_JPA_HIBERNATE_DDL_AUTO: "update"
