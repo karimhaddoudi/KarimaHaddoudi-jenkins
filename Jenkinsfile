@@ -95,6 +95,21 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy Kubernetes') {
+            steps {
+                sh '''
+                    kubectl apply -f k8s-app/namespace.yaml
+                    kubectl apply -f k8s-app/mysql/
+                    kubectl rollout status deployment/mysql -n devops --timeout=180s
+                    kubectl apply -f k8s-app/backend/
+                    kubectl rollout restart deployment/backend -n devops
+                    kubectl rollout status deployment/backend -n devops --timeout=180s
+                    kubectl get pods,svc -n devops
+                '''
+            }
+        }
+
         */
 
     }
