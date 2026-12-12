@@ -170,7 +170,7 @@ pipeline {
             }
         }
 
-
+    }
     // Gestion des résultats du pipeline
     post {
         success {
