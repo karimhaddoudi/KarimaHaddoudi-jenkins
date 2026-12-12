@@ -1,10 +1,14 @@
-
 pipeline {
     agent any
 
     tools {
         maven 'M2_HOME'
         jdk 'JAVA_HOME'
+    }
+
+    environment {
+        DOCKERHUB_USER = 'karimahaddoudi'
+        IMAGE_BACKEND  = "${DOCKERHUB_USER}/backend"
     }
 
     stages {
@@ -86,8 +90,10 @@ pipeline {
                 }
             }
         }
+
         /*
-        // 6. Construction de l'image Docker (désactivée selon le TP)
+        // ANCIENNE VERSION (conservée pour la démonstration) :
+        // build Docker local avant le passage à Kubernetes
         stage('Docker Backend') {
             steps {
                 dir('backend') {
@@ -95,71 +101,65 @@ pipeline {
                 }
             }
         }
+        */
 
-        stage('Deploy Kubernetes') {
+        // 6. Construction de l'image Docker à partir du Dockerfile
+        stage('Docker Build Backend') {
             steps {
-                sh '''
-                    kubectl apply -f k8s-app/namespace.yaml
-                    kubectl apply -f k8s-app/mysql/
-                    kubectl rollout status deployment/mysql -n devops --timeout=180s
-                    kubectl apply -f k8s-app/backend/
-                    kubectl rollout restart deployment/backend -n devops
-                    kubectl rollout status deployment/backend -n devops --timeout=180s
-                    kubectl get pods,svc -n devops
-                '''
+                sh 'docker build -t $IMAGE_BACKEND:$BUILD_NUMBER -t $IMAGE_BACKEND:latest backend'
             }
         }
 
-        stage('Docker Build Backend') {
-            environment { IMAGE = "TON_VRAI_PSEUDO/spring-backend" }
-            steps { sh 'docker build -t $IMAGE:$BUILD_NUMBER -t $IMAGE:latest backend' }
-        }
+        // 7. Publication sur Docker Hub
         stage('Docker Push Backend') {
-            environment { IMAGE = "TON_VRAI_PSEUDO/spring-backend" }
             steps {
                 withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
                                  usernameVariable: 'DH_USER', passwordVariable: 'DH_PASS')]) {
-                    sh '''echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
-                          docker push $IMAGE:$BUILD_NUMBER
-                          docker push $IMAGE:latest'''
+                    sh '''
+                        echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin
+                        docker push $IMAGE_BACKEND:$BUILD_NUMBER
+                        docker push $IMAGE_BACKEND:latest
+                    '''
                 }
             }
         }
+
+        // 8. Déploiement Kubernetes avec l'image de Docker Hub
         stage('Deploy Kubernetes') {
-            environment { IMAGE = "TON_VRAI_PSEUDO/spring-backend" }
             steps {
                 sh '''
                     kubectl apply -f k8s-app/namespace.yaml
                     kubectl apply -f k8s-app/mysql/
                     kubectl rollout status deployment/mysql -n devops --timeout=180s
                     kubectl apply -f k8s-app/backend/configmap.yaml -f k8s-app/backend/service.yaml
-                    sed "s#image: spring-backend:1.0#image: $IMAGE:$BUILD_NUMBER#" k8s-app/backend/deployment.yaml | kubectl apply -f -
+                    sed "s#image: spring-backend:1.0#image: $IMAGE_BACKEND:$BUILD_NUMBER#" k8s-app/backend/deployment.yaml | kubectl apply -f -
                 '''
             }
         }
+
+        // 9. Vérification du déploiement (test dans le cluster)
         stage('Verify Deployment') {
             steps {
                 sh '''
-                    kubectl rollout status deployment/spring-backend -n devops --timeout=240s
+                    kubectl rollout status deployment/spring-backend -n devops --timeout=300s
                     kubectl get pods,svc,pvc -n devops
-                    kubectl run smoke-$BUILD_NUMBER --rm -i --restart=Never -n devops --image=curlimages/curl --                       sh -c 'code=$(curl -s -o /dev/null -w "%{http_code}" http://spring-backend:8080/); echo "HTTP $code"; [ "$code" != "000" ]'
+
+                    kubectl run smoke-back-$BUILD_NUMBER --rm -i --restart=Never -n devops --image=curlimages/curl -- \
+                      sh -c 'code=$(curl -s -o /dev/null -w "%{http_code}" http://spring-backend:8080/entreprise); echo "Backend /entreprise : HTTP $code"; case $code in 2*) exit 0;; *) exit 1;; esac'
                 '''
             }
         }
-
-
-        */
 
     }
 
     // Gestion des résultats du pipeline
     post {
         success {
-            echo 'Backend : build, tests, JaCoCo, SonarQube, Quality Gate et package réussis.'
+            echo 'Backend : build, tests, JaCoCo, SonarQube, Quality Gate, image Docker Hub et déploiement Kubernetes réussis.'
         }
 
         failure {
-            echo 'Pipeline backend échoué : build, tests, SonarQube ou Quality Gate.'
+            echo 'Pipeline backend échoué : voir le stage en rouge.'
         }
 
         aborted {
