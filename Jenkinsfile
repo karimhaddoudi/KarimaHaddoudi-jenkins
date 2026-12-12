@@ -138,19 +138,38 @@ pipeline {
         }
 
         // 9. Vérification du déploiement (test dans le cluster)
+
+        // 9. Vérification du déploiement Kubernetes
         stage('Verify Deployment') {
             steps {
                 sh '''
                     kubectl rollout status deployment/spring-backend -n devops --timeout=300s
                     kubectl get pods,svc,pvc -n devops
 
-                    kubectl run smoke-backend-$BUILD_NUMBER --rm -i --restart=Never -n devops --image=curlimages/curl -- \
-                      sh -c 'code=$(curl -s -o /dev/null -w "%{http_code}" http://spring-backend:8080/entreprise/all); echo "Backend /entreprise/all : HTTP $code"; case $code in 2*) exit 0;; *) exit 1;; esac'
+                    POD=smoke-backend-$BUILD_NUMBER
+
+                    kubectl run $POD \
+                      --restart=Never \
+                      -n devops \
+                      --image=curlimages/curl \
+                      --command -- sh -c '
+                        code=$(curl -sS --max-time 15 -o /dev/null -w "%{http_code}" http://spring-backend:8080/entreprise/all)
+                        echo "Backend /entreprise/all : HTTP $code"
+                        case "$code" in
+                          2*) exit 0 ;;
+                          *) exit 1 ;;
+                        esac
+                      '
+
+                    kubectl wait --for=jsonpath='{.status.phase}'=Succeeded pod/$POD -n devops --timeout=90s
+
+                    kubectl logs $POD -n devops
+
+                    kubectl delete pod $POD -n devops
                 '''
             }
         }
 
-    }
 
     // Gestion des résultats du pipeline
     post {
