@@ -130,7 +130,7 @@ pipeline {
                 sh '''
                     kubectl apply -f k8s-app/namespace.yaml
                     kubectl apply -f k8s-app/mysql/
-                    kubectl rollout status deployment/mysql -n devops --timeout=180s
+                    kubectl rollout status deployment/mysql -n devops --timeout=420s
                     kubectl apply -f k8s-app/backend/configmap.yaml -f k8s-app/backend/service.yaml
                     sed "s#image: spring-backend:1.0#image: $IMAGE_BACKEND:$BUILD_NUMBER#" k8s-app/backend/deployment.yaml | kubectl apply -f -
                 '''
